@@ -18,6 +18,7 @@ use std::time::Instant;
 
 use crate::buffer::TextBuffer;
 use crate::config::{EditorConfig, Theme};
+use crate::syntax::SyntaxHighlighter;
 
 /// Main application state.
 #[derive(Debug)]
@@ -40,6 +41,8 @@ pub struct ZingApp {
     pub tabs: TabsView,
     /// Flag to track if the user has been warned about closing the last tab
     pub last_tab_close_warning: bool,
+    /// Syntax highlighter for the editor
+    pub syntax_highlighter: SyntaxHighlighter,
 }
 
 impl ZingApp {
@@ -47,6 +50,11 @@ impl ZingApp {
     pub fn new(ctx: &Context) -> Self {
         let config = EditorConfig::default();
         config.apply_to_context(ctx);
+        
+        let mut syntax_highlighter = SyntaxHighlighter::new();
+        if let Err(err) = syntax_highlighter.set_theme(config.theme) {
+            log::warn!("Failed to set initial syntax highlighter theme: {}", err);
+        }
         
         Self {
             config,
@@ -58,6 +66,7 @@ impl ZingApp {
             status_timeout: 5.0,
             tabs: TabsView::new(),
             last_tab_close_warning: false,
+            syntax_highlighter,
         }
     }
     
@@ -68,6 +77,11 @@ impl ZingApp {
             .and_then(|n| n.to_str())
             .unwrap_or("Untitled")
             .to_string();
+        
+        // Set the file type for syntax highlighting
+        if let Err(err) = self.syntax_highlighter.set_file_type(buffer.file_path.as_ref()) {
+            log::warn!("Failed to set syntax highlighter file type: {}", err);
+        }
         
         let tab = tabs::Tab::with_buffer(title, buffer.file_path.clone(), buffer);
         self.tabs.tabs.push(tab);
@@ -98,6 +112,9 @@ impl ZingApp {
     pub fn toggle_theme(&mut self, ctx: &Context) {
         self.config.toggle_theme();
         self.config.apply_to_context(ctx);
+        if let Err(err) = self.syntax_highlighter.set_theme(self.config.theme) {
+            log::warn!("Failed to set syntax highlighter theme: {}", err);
+        }
     }
 }
 

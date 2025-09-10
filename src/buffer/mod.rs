@@ -40,6 +40,8 @@ pub struct TextBuffer {
     redo_stack: Vec<EditOperation>,
     /// Whether we're currently in an undo/redo operation
     in_undo_redo: bool,
+    /// Whether syntax highlighting needs to be updated
+    pub syntax_dirty: bool,
 }
 
 impl TextBuffer {
@@ -52,6 +54,7 @@ impl TextBuffer {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             in_undo_redo: false,
+            syntax_dirty: true,
         }
     }
 
@@ -64,6 +67,7 @@ impl TextBuffer {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             in_undo_redo: false,
+            syntax_dirty: true,
         }
     }
 
@@ -81,6 +85,7 @@ impl TextBuffer {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             in_undo_redo: false,
+            syntax_dirty: true,
         })
     }
 
@@ -124,6 +129,7 @@ impl TextBuffer {
             
             self.content.insert(char_idx, text);
             self.modified = true;
+            self.syntax_dirty = true;
             Ok(())
         } else {
             Err(anyhow::anyhow!("Character index out of bounds"))
@@ -147,6 +153,7 @@ impl TextBuffer {
             
             self.content.remove(char_start..char_end);
             self.modified = true;
+            self.syntax_dirty = true;
             Ok(())
         } else {
             Err(anyhow::anyhow!("Character range out of bounds"))
@@ -184,6 +191,7 @@ impl TextBuffer {
             }
             
             self.in_undo_redo = false;
+            self.syntax_dirty = true;
             Ok(())
         } else {
             // Nothing to undo
@@ -221,6 +229,7 @@ impl TextBuffer {
             }
             
             self.in_undo_redo = false;
+            self.syntax_dirty = true;
             Ok(())
         } else {
             // Nothing to redo
@@ -312,8 +321,25 @@ impl TextBuffer {
         // Update the content
         self.content = Rope::from_str(new_content);
         self.modified = true;
+        self.syntax_dirty = true;
         
         Ok(())
+    }
+
+    /// Marks the syntax highlighting as clean (up to date).
+    pub fn mark_syntax_clean(&mut self) {
+        self.syntax_dirty = false;
+    }
+
+    /// Checks if syntax highlighting needs to be updated.
+    pub fn is_syntax_dirty(&self) -> bool {
+        self.syntax_dirty
+    }
+
+    /// Sets the file path and marks syntax as dirty.
+    pub fn set_file_path(&mut self, path: Option<PathBuf>) {
+        self.file_path = path;
+        self.syntax_dirty = true;
     }
 }
 

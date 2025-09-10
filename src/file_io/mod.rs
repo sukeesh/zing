@@ -12,7 +12,7 @@ use crate::buffer::TextBuffer;
 /// Opens a file dialog for selecting a file to open.
 pub fn open_file_dialog() -> Option<PathBuf> {
     FileDialog::new()
-        .add_filter("Text Files", &["txt", "md", "rs", "toml", "json", "yaml", "yml"])
+        .add_filter("Text Files", &["txt", "md", "rs", "py", "js", "ts", "html", "css", "toml", "json", "yaml", "yml", "c", "cpp", "h", "hpp", "java", "kt", "go", "php", "rb", "swift", "sh", "bash", "ps1", "sql", "xml"])
         .add_filter("All Files", &["*"])
         .set_title("Open File")
         .pick_file()
@@ -21,7 +21,7 @@ pub fn open_file_dialog() -> Option<PathBuf> {
 /// Opens a file dialog for saving a file.
 pub fn save_file_dialog() -> Option<PathBuf> {
     FileDialog::new()
-        .add_filter("Text Files", &["txt", "md", "rs", "toml", "json", "yaml", "yml"])
+        .add_filter("Text Files", &["txt", "md", "rs", "py", "js", "ts", "html", "css", "toml", "json", "yaml", "yml", "c", "cpp", "h", "hpp", "java", "kt", "go", "php", "rb", "swift", "sh", "bash", "ps1", "sql", "xml"])
         .add_filter("All Files", &["*"])
         .set_title("Save File")
         .save_file()

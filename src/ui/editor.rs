@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use crate::config::Theme;
 use crate::ui::ZingApp;
+use crate::buffer::TextBuffer;
 
 // Global channel for file operations
 static INIT: Once = Once::new();
@@ -77,24 +78,68 @@ pub fn ui(app: &mut ZingApp, ui: &mut Ui) {
     
     // Store the font size for the layouter
     let font_size = app.config.font_size;
-    
-    // Get available size
-    let available_size = ui.available_size();
+    let font_id = FontId::monospace(font_size);
     
     // Set up editor styling based on theme
     let is_dark = matches!(app.config.theme, Theme::Dark);
     
     // Define modern color scheme with extreme contrast
-    let (bg_color, text_color) = if is_dark {
-        (
-            Color32::from_rgb(10, 10, 15),     // Dark background
-            Color32::from_rgb(255, 255, 255)   // Pure white text
-        )
+    let text_color = if is_dark {
+        Color32::from_rgb(255, 255, 255)   // Pure white text
     } else {
-        (
-            Color32::from_rgb(252, 252, 255),  // Light background
-            Color32::from_rgb(0, 0, 0)         // Pure black text
-        )
+        Color32::from_rgb(0, 0, 0)         // Pure black text
+    };
+    
+    // Check if we need to update syntax highlighting
+    let should_update_syntax = buffer_lock.is_syntax_dirty() || 
+        !app.syntax_highlighter.is_highlighting_available();
+        
+    // Update syntax highlighting if needed
+    if should_update_syntax && app.config.syntax_highlighting {
+        // Set the file type for the current buffer
+        if let Err(_) = app.syntax_highlighter.set_file_type(buffer_lock.file_path.as_ref()) {
+            log::warn!("Failed to set syntax highlighter file type");
+        }
+    }
+    
+    // Pre-compute syntax highlighting before creating TextEdit
+    let use_syntax_highlighting = app.config.syntax_highlighting && app.syntax_highlighter.is_highlighting_available();
+    
+    let highlighted_layout_job = if use_syntax_highlighting {
+        // Use optimized highlighting for performance
+        let lines: Vec<&str> = content_str.lines().collect();
+        let max_lines = app.config.max_highlighted_lines;
+        
+        match app.syntax_highlighter.highlight_lines_optimized(&lines, font_id.clone(), max_lines) {
+            Ok(job) => Some(job),
+            Err(_) => {
+                // Fallback to plain text if highlighting fails
+                let mut fallback_job = LayoutJob::default();
+                for (i, line) in lines.iter().enumerate() {
+                    if i > 0 {
+                        fallback_job.append("\n", 0.0, TextFormat::default());
+                    }
+                    fallback_job.append(line, 0.0, TextFormat {
+                        font_id: font_id.clone(),
+                        color: text_color,
+                        ..Default::default()
+                    });
+                }
+                Some(fallback_job)
+            }
+        }
+    } else {
+        None
+    };
+    
+    // Get available size
+    let available_size = ui.available_size();
+    
+    // Define modern color scheme with extreme contrast
+    let bg_color = if is_dark {
+        Color32::from_rgb(10, 10, 15)     // Dark background
+    } else {
+        Color32::from_rgb(252, 252, 255)  // Light background
     };
     
     // Set the background color for the entire UI
@@ -146,26 +191,32 @@ pub fn ui(app: &mut ZingApp, ui: &mut Ui) {
             // Add padding at the top to ensure first line is visible
             ui.add_space(20.0);
             
-            // Create a text edit widget with explicit styling
+            // Create a text edit widget with syntax highlighting if enabled
             let text_edit = TextEdit::multiline(&mut content_str)
-                .font(FontId::monospace(font_size))
+                .font(font_id.clone())
                 .desired_width(f32::INFINITY)
-                .desired_rows(50)  // Set a large number of visible rows to encourage scrolling
-                .interactive(true) // Ensure it's interactive
+                .desired_rows(50)
+                .interactive(true)
                 .text_color(text_color)
-                .frame(false); // Remove frame to maximize space
+                .frame(false);
 
-            // Show the text edit widget
-            let output = text_edit.show(ui);
+            let output = if let Some(layout_job) = highlighted_layout_job {
+                // Use the pre-computed layout job
+                text_edit.layouter(&mut |ui, _string, wrap_width| {
+                    let mut job = layout_job.clone();
+                    job.wrap.max_width = wrap_width;
+                    ui.fonts(|f| f.layout_job(job))
+                }).show(ui)
+            } else {
+                text_edit.show(ui)
+            };
+
             let response = output.response;
 
             // Update cursor position using TextEdit's output
             if let Some(cursor_range) = output.cursor_range {
                 app.cursor_pos = cursor_range.primary.ccursor.index;
             }
-            
-            // Add some space at the bottom
-            ui.add_space(100.0);
             
             // Handle text changes and cursor position
             if response.changed() {
@@ -177,6 +228,14 @@ pub fn ui(app: &mut ZingApp, ui: &mut Ui) {
                     tab.is_modified = true;
                 }
             }
+            
+            // Mark syntax as clean after rendering
+            if should_update_syntax {
+                buffer_lock.mark_syntax_clean();
+            }
+            
+            // Add some space at the bottom
+            ui.add_space(100.0);
         });
 
     // Get cursor position for status bar
