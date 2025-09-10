@@ -37,6 +37,10 @@ pub struct EditorConfig {
     pub tab_size: usize,
     /// Whether to use spaces for tabs
     pub use_spaces: bool,
+    /// Whether syntax highlighting is enabled
+    pub syntax_highlighting: bool,
+    /// Maximum number of lines to syntax highlight (for performance)
+    pub max_highlighted_lines: usize,
 }
 
 impl Default for EditorConfig {
@@ -49,6 +53,8 @@ impl Default for EditorConfig {
             word_wrap: true,
             tab_size: 4,
             use_spaces: true,
+            syntax_highlighting: true,
+            max_highlighted_lines: 1000,
         }
     }
 }
@@ -121,6 +127,11 @@ impl EditorConfig {
     pub fn toggle_word_wrap(&mut self) {
         self.word_wrap = !self.word_wrap;
     }
+
+    /// Toggles syntax highlighting.
+    pub fn toggle_syntax_highlighting(&mut self) {
+        self.syntax_highlighting = !self.syntax_highlighting;
+    }
 }
 
 #[cfg(test)]
@@ -137,6 +148,8 @@ mod tests {
         assert!(config.word_wrap);
         assert_eq!(config.tab_size, 4);
         assert!(config.use_spaces);
+        assert!(config.syntax_highlighting);
+        assert_eq!(config.max_highlighted_lines, 1000);
     }
 
     #[test]

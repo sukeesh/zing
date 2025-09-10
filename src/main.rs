@@ -6,6 +6,7 @@
 mod buffer;
 mod config;
 mod file_io;
+mod syntax;
 mod ui;
 
 use eframe::{egui, NativeOptions};
@@ -201,6 +202,10 @@ impl ZingApp {
                         }
                         if ui.button(if self.ui_state.config.word_wrap { "Disable Word Wrap" } else { "Enable Word Wrap" }).clicked() {
                             self.ui_state.config.toggle_word_wrap();
+                            ui.close_menu();
+                        }
+                        if ui.button(if self.ui_state.config.syntax_highlighting { "Disable Syntax Highlighting" } else { "Enable Syntax Highlighting" }).clicked() {
+                            self.ui_state.config.toggle_syntax_highlighting();
                             ui.close_menu();
                         }
                         ui.separator();
