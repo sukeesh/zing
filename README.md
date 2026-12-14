@@ -3,7 +3,7 @@
   
   # Zing Text Editor
   
-  A beautiful, cross-platform text editor written in Rust
+  A beautiful, cross-platform text editor written in Rust.
   
   [![Open Source](https://img.shields.io/badge/Open%20Source-Free%20Forever-blue?style=for-the-badge&logo=github)](https://github.com/sukeesh/zing)
   [![Made with Rust](https://img.shields.io/badge/Made%20with-Rust-orange?style=for-the-badge&logo=rust)](https://www.rust-lang.org/)
